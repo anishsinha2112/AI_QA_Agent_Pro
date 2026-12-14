@@ -4,12 +4,6 @@ import requests
 import streamlit as st
 
 # ==========================================================
-# API URL
-# ==========================================================
-
-API_URL = st.secrets["API_URL"]
-
-# ==========================================================
 # Add Project Root
 # ==========================================================
 
@@ -19,6 +13,8 @@ PROJECT_ROOT = os.path.abspath(
 
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+
+from app.frontend.styles import load_css
 
 # ==========================================================
 # Backend Imports
@@ -47,6 +43,13 @@ st.set_page_config(
     page_icon="🤖",
     layout="wide"
 )
+load_css()
+
+# ==========================================================
+# API URL
+# ==========================================================
+
+API_URL = st.secrets["API_URL"]
 
 st.title("🤖 AI QA Agent")
 st.caption(
