@@ -267,9 +267,59 @@ with tab2:
 
                 scan_result = scan_website(url)
 
-            st.success("✅ Website Scan Completed")
+            if "error" in scan_result:
+                st.error(f"Website scan failed: {scan_result['error']}")
+            else:
+                st.success("✅ Website Scan Completed")
 
-            st.json(scan_result)
+                count_columns = st.columns(4)
+                for column, label, key in zip(
+                    count_columns,
+                    ("Forms", "Buttons", "Links", "Inputs"),
+                    ("forms", "buttons", "links", "inputs"),
+                ):
+                    column.metric(label, scan_result[key])
+
+                performance = scan_result["performance"]
+                performance_columns = st.columns(2)
+                performance_columns[0].metric(
+                    "HTML response time",
+                    f"{performance['response_time_ms']} ms",
+                )
+                performance_columns[1].metric(
+                    "HTML document size",
+                    f"{performance['html_size_bytes']:,} bytes",
+                )
+
+                for title, key in (
+                    ("SEO", "seo"),
+                    ("Accessibility", "accessibility"),
+                    ("Performance", "performance"),
+                ):
+                    st.subheader(title)
+                    checks = scan_result[key]["checks"]
+                    issues = [check for check in checks if check["status"] != "pass"]
+                    passed_count = len(checks) - len(issues)
+                    st.caption(f"{len(issues)} finding(s) · {passed_count} check(s) passed")
+
+                    if issues:
+                        for check in issues:
+                            icon = "🔴" if check["status"] == "error" else "🟠"
+                            with st.expander(f"{icon} {check['title']}"):
+                                st.write(check["details"])
+                                if check["recommendation"]:
+                                    st.markdown(f"**Recommendation:** {check['recommendation']}")
+                    else:
+                        st.success(f"No issues found in the {title.lower()} checks.")
+
+                    passed_checks = [check for check in checks if check["status"] == "pass"]
+                    if passed_checks:
+                        with st.expander(f"Passed checks ({len(passed_checks)})"):
+                            for check in passed_checks:
+                                st.markdown(f"- **{check['title']}:** {check['details']}")
+
+                with st.expander("Raw scan data"):
+                    st.json(scan_result)
 
         else:
 
