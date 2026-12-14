@@ -77,14 +77,45 @@ Features
 
 ## 🌐 Website URL Scanner
 
-Analyze any website and automatically detect
+Analyze any website and automatically detect:
 
 - Forms
 - Buttons
 - Links
 - Input Fields
 
-Generate
+The scanner also performs a lightweight, HTML-based quality audit:
+
+### SEO Checks
+
+- Page title presence and length
+- Meta description presence and length
+- Primary `<h1>` heading
+- Canonical URL
+- Viewport metadata
+- Document language declaration
+
+### Accessibility Checks
+
+- Missing image `alt` attributes
+- Unlabeled form controls
+- Buttons without accessible names
+- Links without accessible names
+- Missing document language
+
+### Performance Checks
+
+- HTML response time
+- HTML document size
+- HTTP response status
+- Render-blocking external scripts
+- Images without width and height attributes
+
+Each issue includes a detailed explanation and a recommended fix. Passed checks are grouped separately for easy review. The raw scan result is also available in the UI.
+
+The current audit uses fetched HTML and response timing/size. It does not replace Lighthouse or browser-based Core Web Vitals measurement.
+
+Generate:
 
 - Website Test Cases
 - Website Playwright Scripts
