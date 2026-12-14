@@ -4,7 +4,8 @@ UPLOAD_DIR = "uploads"
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-from fastapi import FastAPI, UploadFile, File, Form
+from fastapi import Depends, FastAPI, HTTPException, UploadFile, File, Form
+from sqlalchemy.exc import IntegrityError
 
 from .image_analyzer import analyze_screenshot
 from .bug_report import generate_bug_report
@@ -13,9 +14,23 @@ from .bug_report import generate_bug_report
 
 
 
+from .auth import (
+    authenticate_user,
+    create_access_token,
+    create_auth_tables,
+    create_user,
+    get_current_user,
+    get_db,
+    get_user_by_email,
+)
+
 from .models import (
+    AuthResponse,
+    ChatRequest,
+    LoginRequest,
     RequirementRequest,
-    ChatRequest
+    SignupRequest,
+    UserResponse,
 )
 from .generators import (
     generate_test_cases,
@@ -31,6 +46,63 @@ app = FastAPI(
     title="AI QA Agent API",
     version="1.0.0"
 )
+
+create_auth_tables()
+
+
+# ==========================================================
+# Authentication
+# ==========================================================
+
+@app.post("/auth/signup", response_model=AuthResponse)
+def signup(request: SignupRequest, db=Depends(get_db)):
+    if get_user_by_email(db, request.email):
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+
+    try:
+        user = create_user(
+            db,
+            full_name=request.full_name,
+            email=request.email,
+            password=request.password,
+        )
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+
+    return AuthResponse(
+        access_token=create_access_token(user),
+        user=UserResponse(
+            id=user.id,
+            full_name=user.full_name,
+            email=user.email,
+        ),
+    )
+
+
+@app.post("/auth/login", response_model=AuthResponse)
+def login(request: LoginRequest, db=Depends(get_db)):
+    user = authenticate_user(db, request.email, request.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    return AuthResponse(
+        access_token=create_access_token(user),
+        user=UserResponse(
+            id=user.id,
+            full_name=user.full_name,
+            email=user.email,
+        ),
+    )
+
+
+@app.get("/auth/me", response_model=UserResponse)
+def auth_me(current_user=Depends(get_current_user)):
+    return UserResponse(
+        id=current_user.id,
+        full_name=current_user.full_name,
+        email=current_user.email,
+    )
 
 
 # ==========================================================
@@ -49,7 +121,10 @@ def home():
 # ==========================================================
 
 @app.post("/generate-testcases")
-def generate_tc(request: RequirementRequest):
+def generate_tc(
+    request: RequirementRequest,
+    current_user=Depends(get_current_user),
+):
 
     result = generate_test_cases(request.requirement)
 
@@ -64,7 +139,10 @@ def generate_tc(request: RequirementRequest):
 # ==========================================================
 
 @app.post("/generate-playwright")
-def generate_pw(request: RequirementRequest):
+def generate_pw(
+    request: RequirementRequest,
+    current_user=Depends(get_current_user),
+):
 
     result = generate_playwright_script(request.requirement)
 
@@ -79,7 +157,10 @@ def generate_pw(request: RequirementRequest):
 # ==========================================================
 
 @app.post("/generate-test-strategy")
-def generate_strategy(request: RequirementRequest):
+def generate_strategy(
+    request: RequirementRequest,
+    current_user=Depends(get_current_user),
+):
 
     result = generate_test_strategy(request.requirement)
 
@@ -93,7 +174,10 @@ def generate_strategy(request: RequirementRequest):
 # ==========================================================
 
 @app.post("/chat")
-def chat(request: ChatRequest):
+def chat(
+    request: ChatRequest,
+    current_user=Depends(get_current_user),
+):
 
     result = chat_with_ai(request.question)
 
@@ -109,7 +193,8 @@ def chat(request: ChatRequest):
 @app.post("/analyze-image")
 async def analyze_image(
     file: UploadFile = File(...),
-    context: str = Form("")
+    context: str = Form(""),
+    current_user=Depends(get_current_user),
 ):
 
     file_path = os.path.join(
@@ -138,7 +223,8 @@ async def analyze_image(
 async def generate_bug(
     file: UploadFile = File(...),
     error_log: str = Form(""),
-    requirement: str = Form("")
+    requirement: str = Form(""),
+    current_user=Depends(get_current_user),
 ):
 
     try:
