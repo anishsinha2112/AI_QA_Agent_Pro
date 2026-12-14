@@ -1,3 +1,4 @@
+import importlib
 import os
 import sys
 import requests
@@ -20,11 +21,12 @@ from app.frontend.styles import load_css
 # Backend Imports
 # ==========================================================
 
-from app.backend.url_scanner import (
-    scan_website,
-    generate_website_test_cases,
-    generate_playwright_from_website,
-)
+from app.backend import url_scanner
+
+url_scanner = importlib.reload(url_scanner)
+scan_website = url_scanner.scan_website
+generate_website_test_cases = url_scanner.generate_website_test_cases
+generate_playwright_from_website = url_scanner.generate_playwright_from_website
 
 from app.backend.analyzer import classify_failure
 
