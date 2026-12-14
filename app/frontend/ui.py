@@ -51,9 +51,25 @@ load_css()
 
 API_URL = st.secrets["API_URL"]
 
-st.title("🤖 AI QA Agent")
-st.caption(
-    "AI Powered Test Case, Automation Script & Failure Analysis Tool"
+st.markdown(
+    """
+    <header class="qa-hero">
+        <div class="qa-eyebrow">AI TESTING PLATFORM</div>
+        <h1>✺ AI QA Agent Pro</h1>
+        <p class="qa-tagline">Intelligent Testing. Smarter Quality.</p>
+        <p class="qa-description">
+            Your AI-powered workspace for test engineering, automation,
+            quality analysis and intelligent bug detection.
+        </p>
+        <div class="qa-feature-list">
+            <span class="qa-feature">TEST GENERATION</span>
+            <span class="qa-feature">AUTOMATION</span>
+            <span class="qa-feature">AI ANALYSIS</span>
+            <span class="qa-feature">BUG REPORTING</span>
+        </div>
+    </header>
+    """,
+    unsafe_allow_html=True,
 )
 
 # ==========================================================
@@ -860,21 +876,12 @@ with tab7:
 # FOOTER
 # ==========================================================
 
-st.markdown("---")
-
 st.markdown(
     """
-### 🚀 AI QA Agent Pro
-
-Built with:
-
-- 🐍 Python
-- ⚡ FastAPI
-- 🎨 Streamlit
-- 🤖 Google Gemini AI
-- 🎭 Playwright
-- 🧪 Pytest
-
-**Created by Anish Sinha**
-"""
+<footer class="qa-footer">
+    <strong>AI QA Agent Pro</strong>
+    <span> &nbsp;·&nbsp; Intelligent quality engineering, powered by AI</span>
+</footer>
+""",
+    unsafe_allow_html=True,
 )
