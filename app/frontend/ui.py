@@ -147,12 +147,14 @@ AUTH_HEADERS = {
     "Authorization": f"Bearer {st.session_state.auth_token}",
 }
 
-with st.sidebar:
-    st.caption(f"Signed in as {st.session_state.auth_user['email']}")
-    if st.button("Log out"):
+logout_col, account_col = st.columns([1, 5])
+with logout_col:
+    if st.button("Log out", key="logout_button", use_container_width=True):
         st.session_state.auth_token = None
         st.session_state.auth_user = None
         st.rerun()
+with account_col:
+    st.caption(f"Signed in as {st.session_state.auth_user['email']}")
 
 st.markdown(
     """
