@@ -1,3 +1,9 @@
+databases:
+  - name: ai-qa-agent-db
+    databaseName: ai_qa_agent
+    user: ai_qa_agent
+    plan: free
+
 services:
   - type: web
     name: ai-qa-agent-api
@@ -5,3 +11,12 @@ services:
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.backend.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-qa-agent-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false

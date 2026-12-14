@@ -9,6 +9,11 @@ pytest
 pandas
 python-dotenv
 pydantic
+email-validator
+sqlalchemy
+bcrypt
+pyjwt
+psycopg[binary]
 openpyxl
 python-docx
 reportlab

@@ -57,6 +57,103 @@ API_URL = (
     or "https://ai-qa-agent-pro.onrender.com"
 ).rstrip("/")
 
+# ==========================================================
+# Authentication
+# ==========================================================
+
+st.session_state.setdefault("auth_token", None)
+st.session_state.setdefault("auth_user", None)
+
+
+def authenticate(endpoint, payload):
+    try:
+        response = requests.post(
+            f"{API_URL}{endpoint}",
+            json=payload,
+            timeout=30,
+        )
+        if response.status_code == 200:
+            data = response.json()
+            st.session_state.auth_token = data["access_token"]
+            st.session_state.auth_user = data["user"]
+            st.rerun()
+
+        try:
+            detail = response.json().get("detail", "Authentication failed")
+        except ValueError:
+            detail = response.text or "Authentication failed"
+        st.error(detail)
+    except requests.RequestException as exc:
+        st.error(f"Unable to reach the authentication service: {exc}")
+
+
+if st.session_state.auth_token and not st.session_state.auth_user:
+    try:
+        response = requests.get(
+            f"{API_URL}/auth/me",
+            headers={"Authorization": f"Bearer {st.session_state.auth_token}"},
+            timeout=30,
+        )
+        if response.status_code == 200:
+            st.session_state.auth_user = response.json()
+        else:
+            st.session_state.auth_token = None
+    except requests.RequestException:
+        st.session_state.auth_token = None
+
+if not st.session_state.auth_token:
+    st.title("AI QA Agent Pro")
+    st.caption("Sign in to access your AI testing workspace")
+
+    login_tab, signup_tab = st.tabs(["Login", "Sign Up"])
+
+    with login_tab:
+        with st.form("login_form"):
+            email = st.text_input("Email", key="login_email")
+            password = st.text_input("Password", type="password", key="login_password")
+            submitted = st.form_submit_button("Login", use_container_width=True)
+
+        if submitted:
+            if not email or not password:
+                st.warning("Enter your email and password.")
+            else:
+                authenticate("/auth/login", {"email": email, "password": password})
+
+    with signup_tab:
+        with st.form("signup_form"):
+            full_name = st.text_input("Full Name", key="signup_name")
+            email = st.text_input("Email", key="signup_email")
+            password = st.text_input("Password", type="password", key="signup_password")
+            submitted = st.form_submit_button("Create Account", use_container_width=True)
+
+        if submitted:
+            if len(full_name.strip()) < 2:
+                st.warning("Enter your full name.")
+            elif not email or len(password) < 8:
+                st.warning("Enter a valid email and a password with at least 8 characters.")
+            else:
+                authenticate(
+                    "/auth/signup",
+                    {
+                        "full_name": full_name,
+                        "email": email,
+                        "password": password,
+                    },
+                )
+
+    st.stop()
+
+AUTH_HEADERS = {
+    "Authorization": f"Bearer {st.session_state.auth_token}",
+}
+
+with st.sidebar:
+    st.caption(f"Signed in as {st.session_state.auth_user['email']}")
+    if st.button("Log out"):
+        st.session_state.auth_token = None
+        st.session_state.auth_user = None
+        st.rerun()
+
 st.markdown(
     """
     <header class="qa-hero">
@@ -127,6 +224,7 @@ with tab1:
                             json={
                                 "requirement": requirement
                             },
+                            headers=AUTH_HEADERS,
                             timeout=180
                         )
 
@@ -212,6 +310,7 @@ with tab1:
                             json={
                                 "requirement": requirement
                             },
+                            headers=AUTH_HEADERS,
                             timeout=180
                         )
 
@@ -527,6 +626,7 @@ Notification Service.
                         json={
                             "requirement": strategy_requirement
                         },
+                        headers=AUTH_HEADERS,
                         timeout=240
                     )
 
@@ -631,6 +731,7 @@ with tab5:
                     response = requests.post(
                         f"{API_URL}/chat",
                         json={"question": question},
+                        headers=AUTH_HEADERS,
                         timeout=180
                     )
 
@@ -737,6 +838,7 @@ No error message displayed.
                         f"{API_URL}/analyze-image",
                         files=files,
                         data=data,
+                        headers=AUTH_HEADERS,
                         timeout=300,
                     )
 
@@ -868,6 +970,7 @@ with tab7:
                         f"{API_URL}/generate-bug-report",
                         files=files,
                         data=data,
+                        headers=AUTH_HEADERS,
                         timeout=300,
                     )
 
