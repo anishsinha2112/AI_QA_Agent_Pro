@@ -65,7 +65,7 @@ st.session_state.setdefault("auth_token", None)
 st.session_state.setdefault("auth_user", None)
 
 
-def authenticate(endpoint, payload):
+def authenticate(endpoint, payload, login_attempt=False):
     try:
         response = requests.post(
             f"{API_URL}{endpoint}",
@@ -77,6 +77,13 @@ def authenticate(endpoint, payload):
             st.session_state.auth_token = data["access_token"]
             st.session_state.auth_user = data["user"]
             st.rerun()
+
+        if login_attempt and response.status_code in (401, 422):
+            st.markdown(
+                '<p style="color:#EF4444;font-weight:700;margin:0;">Password is incorrect.</p>',
+                unsafe_allow_html=True,
+            )
+            return
 
         try:
             detail = response.json().get("detail", "Authentication failed")
@@ -117,7 +124,11 @@ if not st.session_state.auth_token:
             if not email or not password:
                 st.warning("Enter your email and password.")
             else:
-                authenticate("/auth/login", {"email": email, "password": password})
+                authenticate(
+                    "/auth/login",
+                    {"email": email, "password": password},
+                    login_attempt=True,
+                )
 
     with signup_tab:
         with st.form("signup_form"):
