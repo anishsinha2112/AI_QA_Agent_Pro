@@ -142,13 +142,13 @@ def load_css():
 			color: var(--qa-gold);
 		}
 
-		[data-baseweb="tab-list"] {
+		[data-baseweb="tab-list"], [role="tablist"] {
 			gap: 0.35rem;
 			border-bottom: 1px solid var(--qa-border);
 			background: transparent;
 		}
 
-		[data-baseweb="tab"] {
+		[data-baseweb="tab"], [role="tab"] {
 			min-height: 3.2rem;
 			padding: 0.7rem 0.95rem;
 			color: #CFAC7F !important;
@@ -156,21 +156,24 @@ def load_css():
 			transition: background-color 160ms ease, color 160ms ease;
 		}
 
-		button[data-baseweb="tab"],
-		button[data-baseweb="tab"] * {
+		[data-baseweb="tab"], [data-baseweb="tab"] *,
+		[role="tab"], [role="tab"] * {
 			color: #CFAC7F !important;
 		}
 
-		[data-baseweb="tab"]:hover {
+		[data-baseweb="tab"]:hover, [role="tab"]:hover {
 			background: rgba(207, 172, 127, 0.06);
 		}
 
-		button[data-baseweb="tab"][aria-selected="true"],
-		button[data-baseweb="tab"][aria-selected="true"] * {
+		[data-baseweb="tab"][aria-selected="true"],
+		[data-baseweb="tab"][aria-selected="true"] *,
+		[role="tab"][aria-selected="true"],
+		[role="tab"][aria-selected="true"] * {
 			color: #EF4444 !important;
 		}
 
-		button[data-baseweb="tab"][aria-selected="true"] {
+		[data-baseweb="tab"][aria-selected="true"],
+		[role="tab"][aria-selected="true"] {
 			border-bottom: 2px solid #EF4444;
 		}
 
@@ -287,12 +290,12 @@ def load_css():
 				padding: 1.1rem 0.85rem 1.5rem;
 			}
 
-			[data-baseweb="tab-list"] {
+			[data-baseweb="tab-list"], [role="tablist"] {
 				gap: 0;
 				overflow-x: auto;
 			}
 
-			[data-baseweb="tab"] {
+			[data-baseweb="tab"], [role="tab"] {
 				min-width: max-content;
 				padding: 0.6rem 0.7rem;
 				font-size: 0.86rem;
