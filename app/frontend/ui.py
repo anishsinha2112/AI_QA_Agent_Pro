@@ -278,18 +278,29 @@ with tab2:
                     ("Forms", "Buttons", "Links", "Inputs"),
                     ("forms", "buttons", "links", "inputs"),
                 ):
-                    column.metric(label, scan_result[key])
+                    column.metric(label, scan_result.get(key, 0))
 
-                performance = scan_result["performance"]
-                performance_columns = st.columns(2)
-                performance_columns[0].metric(
-                    "HTML response time",
-                    f"{performance['response_time_ms']} ms",
-                )
-                performance_columns[1].metric(
-                    "HTML document size",
-                    f"{performance['html_size_bytes']:,} bytes",
-                )
+                audit_keys = ("seo", "accessibility", "performance")
+                missing_audits = [key for key in audit_keys if key not in scan_result]
+                if missing_audits:
+                    st.warning(
+                        "This scan returned the older count-only result format. "
+                        "Deploy the matching app/backend/url_scanner.py version to enable detailed audits."
+                    )
+
+                performance = scan_result.get("performance") or {}
+                if "response_time_ms" in performance and "html_size_bytes" in performance:
+                    performance_columns = st.columns(2)
+                    performance_columns[0].metric(
+                        "HTML response time",
+                        f"{performance['response_time_ms']} ms",
+                    )
+                    performance_columns[1].metric(
+                        "HTML document size",
+                        f"{performance['html_size_bytes']:,} bytes",
+                    )
+                else:
+                    st.info("Performance metrics are not available in this scan result.")
 
                 for title, key in (
                     ("SEO", "seo"),
@@ -297,7 +308,12 @@ with tab2:
                     ("Performance", "performance"),
                 ):
                     st.subheader(title)
-                    checks = scan_result[key]["checks"]
+                    audit = scan_result.get(key) or {}
+                    checks = audit.get("checks")
+                    if checks is None:
+                        st.info(f"{title} audit details are not available in this scan result.")
+                        continue
+
                     issues = [check for check in checks if check["status"] != "pass"]
                     passed_count = len(checks) - len(issues)
                     st.caption(f"{len(issues)} finding(s) · {passed_count} check(s) passed")
