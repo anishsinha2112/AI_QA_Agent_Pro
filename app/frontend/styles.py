@@ -151,22 +151,31 @@ def load_css():
 		[data-baseweb="tab"] {
 			min-height: 3.2rem;
 			padding: 0.7rem 0.95rem;
-			color: var(--qa-gold) !important;
+			color: #CFAC7F !important;
 			font-weight: 550;
 			transition: background-color 160ms ease, color 160ms ease;
+		}
+
+		button[data-baseweb="tab"],
+		button[data-baseweb="tab"] * {
+			color: #CFAC7F !important;
 		}
 
 		[data-baseweb="tab"]:hover {
 			background: rgba(207, 172, 127, 0.06);
 		}
 
-		[data-baseweb="tab"][aria-selected="true"] {
-			color: var(--qa-gold) !important;
-			border-bottom: 2px solid var(--qa-amber);
+		button[data-baseweb="tab"][aria-selected="true"],
+		button[data-baseweb="tab"][aria-selected="true"] * {
+			color: #EF4444 !important;
+		}
+
+		button[data-baseweb="tab"][aria-selected="true"] {
+			border-bottom: 2px solid #EF4444;
 		}
 
 		[data-baseweb="tab-highlight"] {
-			background-color: var(--qa-amber);
+			background-color: #EF4444;
 		}
 
 		[data-testid="stAlert"] {
