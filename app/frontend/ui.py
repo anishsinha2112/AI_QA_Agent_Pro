@@ -49,7 +49,11 @@ load_css()
 # API URL
 # ==========================================================
 
-API_URL = st.secrets["API_URL"]
+API_URL = (
+    st.secrets.get("API_URL")
+    or os.getenv("API_URL")
+    or "https://ai-qa-agent-pro.onrender.com"
+).rstrip("/")
 
 st.markdown(
     """
