@@ -98,6 +98,30 @@ def load_css():
 			outline-offset: 2px;
 		}
 
+		[data-testid="stFormSubmitButton"] button {
+			min-height: 2.7rem;
+			border: 1px solid var(--qa-amber);
+			border-radius: 9px;
+			background: var(--qa-amber);
+			color: #fff;
+			font-weight: 600;
+			transition: transform 160ms ease, background-color 160ms ease,
+				box-shadow 160ms ease;
+		}
+
+		[data-testid="stFormSubmitButton"] button:hover {
+			border-color: var(--qa-amber);
+			background: #a85e0d;
+			color: #fff;
+			transform: translateY(-1px);
+			box-shadow: 0 7px 18px rgba(190, 108, 17, 0.22);
+		}
+
+		[data-testid="stFormSubmitButton"] button:focus-visible {
+			outline: 2px solid var(--qa-gold);
+			outline-offset: 2px;
+		}
+
 		input, textarea,
 		[data-baseweb="select"] > div, [data-baseweb="input"] > div,
 		[data-testid="stDateInput"] input, [data-testid="stTimeInput"] input {
@@ -105,6 +129,24 @@ def load_css():
 			border-radius: 9px !important;
 			background: rgba(31, 49, 35, 0.88) !important;
 			color: var(--qa-gold) !important;
+		}
+
+		[data-testid="stForm"] input,
+		[data-testid="stForm"] textarea {
+			border: 1px solid #CFAC7F !important;
+			background: #fff !important;
+			color: #172554 !important;
+			caret-color: #172554;
+		}
+
+		[data-testid="stForm"] [data-baseweb="input"] *,
+		[data-testid="stForm"] input * {
+			color: #172554 !important;
+		}
+
+		[data-testid="stForm"] input::placeholder,
+		[data-testid="stForm"] textarea::placeholder {
+			color: #64748b !important;
 		}
 
 		input:focus, textarea:focus,
