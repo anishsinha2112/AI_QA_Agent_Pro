@@ -94,7 +94,7 @@ def authenticate(endpoint, payload, login_attempt=False):
         st.error(f"Unable to reach the authentication service: {exc}")
 
 
-if st.session_state.auth_token and not st.session_state.auth_user:
+if st.session_state.auth_token:
     try:
         response = requests.get(
             f"{API_URL}/auth/me",
@@ -105,8 +105,10 @@ if st.session_state.auth_token and not st.session_state.auth_user:
             st.session_state.auth_user = response.json()
         else:
             st.session_state.auth_token = None
+            st.session_state.auth_user = None
     except requests.RequestException:
         st.session_state.auth_token = None
+        st.session_state.auth_user = None
 
 if not st.session_state.auth_token:
     st.session_state.setdefault("show_forgot_password", False)

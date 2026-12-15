@@ -21,7 +21,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: ADMIN_EMAILS
-        sync: false
+        value: anishsinha2112@gmail.com
       - key: FRONTEND_URL
         value: https://aiappagentpro-cmybkzrcj2rkrmkskhxho3.streamlit.app
       - key: SMTP_HOST
