@@ -381,6 +381,26 @@ Frontend
 http://localhost:8501
 ```
 
+## Start Separate Admin Frontend
+
+```bash
+python -m streamlit run app/frontend/admin.py
+```
+
+Admin frontend
+
+```
+http://localhost:8501
+```
+
+For Streamlit Cloud, create a second app using the same repository and set the entry point to:
+
+```text
+app/frontend/admin.py
+```
+
+The admin app uses the same `API_URL` and `GEMINI_API_KEY` Streamlit secrets as the main app. It only allows accounts whose backend role is `admin`.
+
 ---
 
 # 🔌 API Endpoints
