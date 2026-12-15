@@ -171,8 +171,15 @@ try:
                 or query in user["email"].lower()
             ]
 
+        display_users = [
+            {
+                **user,
+                "password_status": "Configured" if user.get("password_configured") else "Missing",
+            }
+            for user in filtered_users
+        ]
         st.dataframe(
-            filtered_users,
+            display_users,
             width="stretch",
             hide_index=True,
         )
@@ -187,11 +194,36 @@ try:
                 if user["email"] == selected_email
             )
 
+            password_status = (
+                "Configured" if selected_user.get("password_configured") else "Missing"
+            )
+            st.caption(f"Password status: {password_status}")
+
             account_active = st.checkbox(
                 "Account active",
                 value=selected_user["is_active"],
                 key=f"admin_account_active_{selected_user['id']}",
             )
+
+            if st.button("Send Password Reset Link", key="send_password_reset"):
+                reset_response = requests.post(
+                    f"{API_URL}/admin/users/{selected_user['id']}/reset-password",
+                    headers=AUTH_HEADERS,
+                    timeout=30,
+                )
+                if reset_response.status_code == 200:
+                    st.success(
+                        f"Password reset link sent to {selected_user['email']}."
+                    )
+                else:
+                    try:
+                        detail = reset_response.json().get(
+                            "detail",
+                            "Unable to send password reset link",
+                        )
+                    except ValueError:
+                        detail = "Unable to send password reset link"
+                    st.error(detail)
 
             if st.button("Update Account Status", key="update_account_status"):
                 status_response = requests.patch(

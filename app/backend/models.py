@@ -48,6 +48,7 @@ class AdminUserResponse(BaseModel):
     email: str
     role: str
     is_active: bool
+    password_configured: bool
     created_at: datetime
     last_login_at: datetime | None = None
     login_count: int

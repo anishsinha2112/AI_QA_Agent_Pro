@@ -152,6 +152,7 @@ def admin_users(
             email=user.email,
             role=user.role,
             is_active=bool(user.is_active),
+            password_configured=bool(user.password_hash),
             created_at=user.created_at,
             last_login_at=user.last_login_at,
             login_count=user.login_count or 0,
@@ -185,11 +186,33 @@ def update_user_status(
         email=user.email,
         role=user.role,
         is_active=bool(user.is_active),
+        password_configured=bool(user.password_hash),
         created_at=user.created_at,
         last_login_at=user.last_login_at,
         login_count=user.login_count or 0,
         failed_login_count=user.failed_login_count or 0,
     )
+
+
+@app.post("/admin/users/{user_id}/reset-password", response_model=MessageResponse)
+def admin_send_password_reset(
+    user_id: int,
+    current_admin=Depends(get_current_admin),
+    db=Depends(get_db),
+):
+    user = db.query(AuthUser).filter(AuthUser.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    try:
+        reset_token = create_password_reset_token(db, user)
+        reset_link = f"{FRONTEND_URL}/?reset_token={quote(reset_token, safe='')}"
+        send_password_reset_email(user.email, reset_link)
+    except Exception as exc:
+        print(f"Admin password reset email failed: {exc}")
+        raise HTTPException(status_code=500, detail="Unable to send password reset email")
+
+    return MessageResponse(message="Password reset link sent successfully")
 
 
 @app.post("/auth/forgot-password", response_model=MessageResponse)
