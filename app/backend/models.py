@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -37,6 +39,30 @@ class UserResponse(BaseModel):
     id: int
     full_name: str
     email: str
+    role: str = "user"
+
+
+class AdminUserResponse(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    role: str
+    is_active: bool
+    created_at: datetime
+    last_login_at: datetime | None = None
+    login_count: int
+    failed_login_count: int
+
+
+class AdminStatsResponse(BaseModel):
+    total_users: int
+    active_users: int
+    admin_users: int
+    users_with_logins: int
+
+
+class AdminStatusRequest(BaseModel):
+    is_active: bool
 
 
 class AuthResponse(BaseModel):

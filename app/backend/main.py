@@ -16,19 +16,25 @@ from .bug_report import generate_bug_report
 
 
 from .auth import (
+    AuthUser,
     authenticate_user,
     create_access_token,
     create_auth_tables,
     create_password_reset_token,
     create_user,
+    get_current_admin,
     get_current_user,
     get_db,
     get_user_by_email,
     reset_password_with_token,
+    sync_admin_emails_from_env,
 )
 from .email_service import send_password_reset_email
 
 from .models import (
+    AdminStatsResponse,
+    AdminStatusRequest,
+    AdminUserResponse,
     AuthResponse,
     ChatRequest,
     ForgotPasswordRequest,
@@ -55,6 +61,7 @@ app = FastAPI(
 )
 
 create_auth_tables()
+sync_admin_emails_from_env()
 FRONTEND_URL = os.getenv(
     "FRONTEND_URL",
     "https://aiappagentpro-cmybkzrcj2rkrmkskhxho3.streamlit.app",
@@ -87,6 +94,7 @@ def signup(request: SignupRequest, db=Depends(get_db)):
             id=user.id,
             full_name=user.full_name,
             email=user.email,
+            role=user.role,
         ),
     )
 
@@ -103,6 +111,7 @@ def login(request: LoginRequest, db=Depends(get_db)):
             id=user.id,
             full_name=user.full_name,
             email=user.email,
+            role=user.role,
         ),
     )
 
@@ -113,6 +122,73 @@ def auth_me(current_user=Depends(get_current_user)):
         id=current_user.id,
         full_name=current_user.full_name,
         email=current_user.email,
+        role=current_user.role,
+    )
+
+
+@app.get("/admin/stats", response_model=AdminStatsResponse)
+def admin_stats(
+    current_admin=Depends(get_current_admin),
+    db=Depends(get_db),
+):
+    return AdminStatsResponse(
+        total_users=db.query(AuthUser).count(),
+        active_users=db.query(AuthUser).filter(AuthUser.is_active == 1).count(),
+        admin_users=db.query(AuthUser).filter(AuthUser.role == "admin").count(),
+        users_with_logins=db.query(AuthUser).filter(AuthUser.login_count > 0).count(),
+    )
+
+
+@app.get("/admin/users", response_model=list[AdminUserResponse])
+def admin_users(
+    current_admin=Depends(get_current_admin),
+    db=Depends(get_db),
+):
+    users = db.query(AuthUser).order_by(AuthUser.created_at.desc()).all()
+    return [
+        AdminUserResponse(
+            id=user.id,
+            full_name=user.full_name,
+            email=user.email,
+            role=user.role,
+            is_active=bool(user.is_active),
+            created_at=user.created_at,
+            last_login_at=user.last_login_at,
+            login_count=user.login_count or 0,
+            failed_login_count=user.failed_login_count or 0,
+        )
+        for user in users
+    ]
+
+
+@app.patch("/admin/users/{user_id}/status", response_model=AdminUserResponse)
+def update_user_status(
+    user_id: int,
+    request: AdminStatusRequest,
+    current_admin=Depends(get_current_admin),
+    db=Depends(get_db),
+):
+    if current_admin.id == user_id and not request.is_active:
+        raise HTTPException(status_code=400, detail="You cannot disable your own admin account")
+
+    user = db.query(AuthUser).filter(AuthUser.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user.is_active = 1 if request.is_active else 0
+    db.commit()
+    db.refresh(user)
+
+    return AdminUserResponse(
+        id=user.id,
+        full_name=user.full_name,
+        email=user.email,
+        role=user.role,
+        is_active=bool(user.is_active),
+        created_at=user.created_at,
+        last_login_at=user.last_login_at,
+        login_count=user.login_count or 0,
+        failed_login_count=user.failed_login_count or 0,
     )
 
 

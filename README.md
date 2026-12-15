@@ -336,6 +336,7 @@ Configure these environment variables on the Render backend:
 ```text
 GEMINI_API_KEY
 FRONTEND_URL=https://aiappagentpro-cmybkzrcj2rkrmkskhxho3.streamlit.app
+ADMIN_EMAILS=admin@example.com
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USERNAME=YOUR_SMTP_USERNAME

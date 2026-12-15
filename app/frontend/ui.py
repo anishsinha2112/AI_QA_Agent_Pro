@@ -284,15 +284,23 @@ st.markdown(
 # TABS
 # ==========================================================
 
-tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
+tab_labels = [
     "📝 Test Generation",
     "🌐 Website Scanner",
     "🐞 Failure Analysis",
     "📋 Test Strategy",
     "🤖 AI QA Assistant",
     "📷 Screenshot Analyzer",
-    "🐛 Bug Report Generator"
-])
+    "🐛 Bug Report Generator",
+]
+
+is_admin = st.session_state.auth_user.get("role") == "admin"
+if is_admin:
+    tab_labels.append("🛡️ Admin Dashboard")
+
+tabs = st.tabs(tab_labels)
+tab1, tab2, tab3, tab4, tab5, tab6, tab7 = tabs[:7]
+admin_tab = tabs[7] if is_admin else None
 
 # ==========================================================
 # TAB 1 - TEST GENERATION
@@ -1151,6 +1159,93 @@ with tab7:
         else:
 
             st.warning("Please upload a screenshot.")
+
+# ==========================================================
+# ADMIN DASHBOARD
+# ==========================================================
+
+if admin_tab:
+    with admin_tab:
+        st.subheader("🛡️ Admin Dashboard")
+        st.caption("Account metadata and login activity. Passwords are never displayed.")
+
+        try:
+            stats_response = requests.get(
+                f"{API_URL}/admin/stats",
+                headers=AUTH_HEADERS,
+                timeout=30,
+            )
+            users_response = requests.get(
+                f"{API_URL}/admin/users",
+                headers=AUTH_HEADERS,
+                timeout=30,
+            )
+
+            if stats_response.status_code != 200 or users_response.status_code != 200:
+                st.error("Unable to load the admin dashboard.")
+            else:
+                stats = stats_response.json()
+                users = users_response.json()
+
+                metric_columns = st.columns(4)
+                metric_columns[0].metric("Total Users", stats["total_users"])
+                metric_columns[1].metric("Active Users", stats["active_users"])
+                metric_columns[2].metric("Administrators", stats["admin_users"])
+                metric_columns[3].metric("Users With Logins", stats["users_with_logins"])
+
+                search = st.text_input("Search users", placeholder="Name or email")
+                filtered_users = users
+                if search:
+                    query = search.strip().lower()
+                    filtered_users = [
+                        user for user in users
+                        if query in user["full_name"].lower()
+                        or query in user["email"].lower()
+                    ]
+
+                st.dataframe(
+                    filtered_users,
+                    width="stretch",
+                    hide_index=True,
+                )
+
+                if filtered_users:
+                    selected_email = st.selectbox(
+                        "Select account to manage",
+                        [user["email"] for user in filtered_users],
+                    )
+                    selected_user = next(
+                        user for user in filtered_users
+                        if user["email"] == selected_email
+                    )
+
+                    account_active = st.checkbox(
+                        "Account active",
+                        value=selected_user["is_active"],
+                        key=f"admin_account_active_{selected_user['id']}",
+                    )
+
+                    if st.button("Update Account Status", key="update_account_status"):
+                        status_response = requests.patch(
+                            f"{API_URL}/admin/users/{selected_user['id']}/status",
+                            json={"is_active": account_active},
+                            headers=AUTH_HEADERS,
+                            timeout=30,
+                        )
+                        if status_response.status_code == 200:
+                            st.success("Account status updated.")
+                            st.rerun()
+                        else:
+                            try:
+                                detail = status_response.json().get("detail", "Unable to update account")
+                            except ValueError:
+                                detail = "Unable to update account"
+                            st.error(detail)
+                else:
+                    st.info("No users match the search.")
+
+        except requests.RequestException as exc:
+            st.error(f"Unable to reach the admin service: {exc}")
 
 # ==========================================================
 # FOOTER

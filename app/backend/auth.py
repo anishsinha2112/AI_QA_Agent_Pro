@@ -7,7 +7,7 @@ import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -41,6 +41,10 @@ class AuthUser(Base):
     password_hash = Column(String(255), nullable=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     is_active = Column(Integer, default=1, nullable=False)
+    role = Column(String(20), default="user", nullable=False)
+    last_login_at = Column(DateTime(timezone=True), nullable=True)
+    login_count = Column(Integer, default=0, nullable=False)
+    failed_login_count = Column(Integer, default=0, nullable=False)
 
 
 class PasswordResetToken(Base):
@@ -57,6 +61,24 @@ class PasswordResetToken(Base):
 def create_auth_tables():
     Base.metadata.create_all(bind=engine)
 
+    with engine.begin() as connection:
+        existing_columns = {
+            column["name"]
+            for column in inspect(connection).get_columns("auth_users")
+        }
+        datetime_type = "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"
+        additions = {
+            "role": "VARCHAR(20) NOT NULL DEFAULT 'user'",
+            "last_login_at": datetime_type,
+            "login_count": "INTEGER NOT NULL DEFAULT 0",
+            "failed_login_count": "INTEGER NOT NULL DEFAULT 0",
+        }
+        for column_name, column_type in additions.items():
+            if column_name not in existing_columns:
+                connection.execute(text(
+                    f"ALTER TABLE auth_users ADD COLUMN {column_name} {column_type}"
+                ))
+
 
 def get_db():
     db = SessionLocal()
@@ -68,6 +90,41 @@ def get_db():
 
 def normalize_email(email: str) -> str:
     return email.strip().lower()
+
+
+def get_admin_emails() -> set[str]:
+    configured = os.getenv("ADMIN_EMAILS", "")
+    if not configured:
+        configured = os.getenv("ADMIN_EMAIL", "")
+    return {
+        normalize_email(email)
+        for email in configured.split(",")
+        if email.strip()
+    }
+
+
+def is_admin_email(email: str) -> bool:
+    return normalize_email(email) in get_admin_emails()
+
+
+def sync_admin_emails(db):
+    admin_emails = get_admin_emails()
+    if not admin_emails:
+        return
+
+    db.query(AuthUser).filter(AuthUser.email.in_(admin_emails)).update(
+        {AuthUser.role: "admin"},
+        synchronize_session=False,
+    )
+    db.commit()
+
+
+def sync_admin_emails_from_env():
+    db = SessionLocal()
+    try:
+        sync_admin_emails(db)
+    finally:
+        db.close()
 
 
 def hash_password(password: str) -> str:
@@ -89,6 +146,7 @@ def create_access_token(user: AuthUser) -> str:
     payload = {
         "sub": str(user.id),
         "email": user.email,
+        "role": user.role,
         "exp": expires_at,
     }
     return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
@@ -99,10 +157,12 @@ def get_user_by_email(db, email: str):
 
 
 def create_user(db, full_name: str, email: str, password: str):
+    normalized_email = normalize_email(email)
     user = AuthUser(
         full_name=full_name.strip(),
-        email=normalize_email(email),
+        email=normalized_email,
         password_hash=hash_password(password),
+        role="admin" if is_admin_email(normalized_email) else "user",
     )
     db.add(user)
     db.commit()
@@ -112,8 +172,19 @@ def create_user(db, full_name: str, email: str, password: str):
 
 def authenticate_user(db, email: str, password: str):
     user = get_user_by_email(db, email)
-    if not user or not user.is_active or not verify_password(password, user.password_hash):
+    if not user or not user.is_active:
         return None
+
+    if not verify_password(password, user.password_hash):
+        user.failed_login_count = (user.failed_login_count or 0) + 1
+        db.commit()
+        return None
+
+    user.failed_login_count = 0
+    user.login_count = (user.login_count or 0) + 1
+    user.last_login_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(user)
     return user
 
 
@@ -200,3 +271,12 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+def get_current_admin(current_user=Depends(get_current_user)):
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator access required",
+        )
+    return current_user

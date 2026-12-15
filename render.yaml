@@ -20,6 +20,8 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
+      - key: ADMIN_EMAILS
+        sync: false
       - key: FRONTEND_URL
         value: https://aiappagentpro-cmybkzrcj2rkrmkskhxho3.streamlit.app
       - key: SMTP_HOST
