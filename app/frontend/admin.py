@@ -147,7 +147,13 @@ with logout_col:
         st.session_state.admin_user = None
         st.rerun()
 
-st.title("🛡️ AI QA Agent Admin")
+title_col, refresh_col = st.columns([5, 1])
+with title_col:
+    st.title("🛡️ AI QA Agent Admin")
+with refresh_col:
+    if st.button("🔄 Refresh", key="admin_refresh", width="stretch"):
+        st.rerun()
+
 st.caption("Account metadata and login activity. Passwords are never displayed.")
 
 try:
