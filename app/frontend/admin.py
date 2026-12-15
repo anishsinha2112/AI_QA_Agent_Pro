@@ -1,5 +1,7 @@
 import os
 import sys
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 import streamlit as st
@@ -33,9 +35,20 @@ if "streamlit.app" in configured_api_url.lower():
     configured_api_url = BACKEND_URL
 
 API_URL = configured_api_url
+IST = ZoneInfo("Asia/Kolkata")
 
 st.session_state.setdefault("admin_token", None)
 st.session_state.setdefault("admin_user", None)
+
+
+def format_ist(value):
+    if not value:
+        return ""
+
+    timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+    return timestamp.astimezone(IST).strftime("%Y-%m-%d %H:%M:%S IST")
 
 
 def authenticate_admin(email: str, password: str) -> None:
@@ -174,6 +187,8 @@ try:
         display_users = [
             {
                 **user,
+                "created_at": format_ist(user.get("created_at")),
+                "last_login_at": format_ist(user.get("last_login_at")),
                 "password_status": "Configured" if user.get("password_configured") else "Missing",
             }
             for user in filtered_users
