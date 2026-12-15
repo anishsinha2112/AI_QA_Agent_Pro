@@ -109,48 +109,141 @@ if st.session_state.auth_token and not st.session_state.auth_user:
         st.session_state.auth_token = None
 
 if not st.session_state.auth_token:
-    st.title("AI QA Agent Pro")
-    st.caption("Sign in to access your AI testing workspace")
+    st.session_state.setdefault("show_forgot_password", False)
+    reset_token = st.query_params.get("reset_token")
 
-    login_tab, signup_tab = st.tabs(["Login", "Sign Up"])
+    if reset_token:
+        st.title("Reset Your Password")
+        st.caption("Choose a new password for your AI QA Agent Pro account")
 
-    with login_tab:
-        with st.form("login_form"):
-            email = st.text_input("Email", key="login_email")
-            password = st.text_input("Password", type="password", key="login_password")
-            submitted = st.form_submit_button("Login", use_container_width=True)
-
-        if submitted:
-            if not email or not password:
-                st.warning("Enter your email and password.")
-            else:
-                authenticate(
-                    "/auth/login",
-                    {"email": email, "password": password},
-                    login_attempt=True,
-                )
-
-    with signup_tab:
-        with st.form("signup_form"):
-            full_name = st.text_input("Full Name", key="signup_name")
-            email = st.text_input("Email", key="signup_email")
-            password = st.text_input("Password", type="password", key="signup_password")
-            submitted = st.form_submit_button("Create Account", use_container_width=True)
+        with st.form("reset_password_form"):
+            new_password = st.text_input(
+                "New Password",
+                type="password",
+                key="reset_new_password",
+            )
+            confirm_password = st.text_input(
+                "Confirm New Password",
+                type="password",
+                key="reset_confirm_password",
+            )
+            submitted = st.form_submit_button("Update Password", width="stretch")
 
         if submitted:
-            if len(full_name.strip()) < 2:
-                st.warning("Enter your full name.")
-            elif not email or len(password) < 8:
-                st.warning("Enter a valid email and a password with at least 8 characters.")
+            if len(new_password) < 8:
+                st.warning("Password must contain at least 8 characters.")
+            elif new_password != confirm_password:
+                st.warning("Passwords do not match.")
             else:
-                authenticate(
-                    "/auth/signup",
-                    {
-                        "full_name": full_name,
-                        "email": email,
-                        "password": password,
-                    },
-                )
+                try:
+                    response = requests.post(
+                        f"{API_URL}/auth/reset-password",
+                        json={
+                            "token": str(reset_token),
+                            "new_password": new_password,
+                        },
+                        timeout=30,
+                    )
+                    if response.status_code == 200:
+                        st.success("Password updated successfully. You can now log in.")
+                        st.query_params.clear()
+                        st.rerun()
+                    else:
+                        try:
+                            detail = response.json().get("detail", "Reset link is invalid or expired")
+                        except ValueError:
+                            detail = "Reset link is invalid or expired"
+                        st.error(detail)
+                except requests.RequestException as exc:
+                    st.error(f"Unable to reach the authentication service: {exc}")
+
+        st.stop()
+
+    image_col, auth_col = st.columns([1, 1])
+
+    with image_col:
+        st.image(
+            "https://images.unsplash.com/photo-1551288049-bebda4e38f71"
+            "?auto=format&fit=crop&w=1200&q=85",
+            width="stretch",
+        )
+        st.caption("A focused workspace for test engineering and quality analysis")
+
+    with auth_col:
+        st.title("AI QA Agent Pro")
+        st.caption("Sign in to access your AI testing workspace")
+
+        if st.session_state.show_forgot_password:
+            with st.form("forgot_password_form"):
+                reset_email = st.text_input("Email", key="forgot_password_email")
+                submitted = st.form_submit_button("Send Reset Link", width="stretch")
+
+            if submitted:
+                if not reset_email:
+                    st.warning("Enter your email address.")
+                else:
+                    try:
+                        response = requests.post(
+                            f"{API_URL}/auth/forgot-password",
+                            json={"email": reset_email},
+                            timeout=30,
+                        )
+                        if response.status_code == 200:
+                            st.success(
+                                "If an account exists for that email, a password reset link has been sent."
+                            )
+                        else:
+                            st.error("Unable to send the reset link. Please try again.")
+                    except requests.RequestException as exc:
+                        st.error(f"Unable to reach the authentication service: {exc}")
+
+            if st.button("Back to Login", key="back_to_login"):
+                st.session_state.show_forgot_password = False
+                st.rerun()
+        else:
+            login_tab, signup_tab = st.tabs(["Login", "Sign Up"])
+
+            with login_tab:
+                with st.form("login_form"):
+                    email = st.text_input("Email", key="login_email")
+                    password = st.text_input("Password", type="password", key="login_password")
+                    submitted = st.form_submit_button("Login", width="stretch")
+
+                if submitted:
+                    if not email or not password:
+                        st.warning("Enter your email and password.")
+                    else:
+                        authenticate(
+                            "/auth/login",
+                            {"email": email, "password": password},
+                            login_attempt=True,
+                        )
+
+                if st.button("Forgot Password?", key="forgot_password_button"):
+                    st.session_state.show_forgot_password = True
+                    st.rerun()
+
+            with signup_tab:
+                with st.form("signup_form"):
+                    full_name = st.text_input("Full Name", key="signup_name")
+                    email = st.text_input("Email", key="signup_email")
+                    password = st.text_input("Password", type="password", key="signup_password")
+                    submitted = st.form_submit_button("Create Account", width="stretch")
+
+                if submitted:
+                    if len(full_name.strip()) < 2:
+                        st.warning("Enter your full name.")
+                    elif not email or len(password) < 8:
+                        st.warning("Enter a valid email and a password with at least 8 characters.")
+                    else:
+                        authenticate(
+                            "/auth/signup",
+                            {
+                                "full_name": full_name,
+                                "email": email,
+                                "password": password,
+                            },
+                        )
 
     st.stop()
 

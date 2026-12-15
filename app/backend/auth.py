@@ -1,11 +1,13 @@
+import hashlib
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import Column, DateTime, Integer, String, create_engine
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -39,6 +41,17 @@ class AuthUser(Base):
     password_hash = Column(String(255), nullable=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     is_active = Column(Integer, default=1, nullable=False)
+
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("auth_users.id"), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, index=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
 
 
 def create_auth_tables():
@@ -101,6 +114,55 @@ def authenticate_user(db, email: str, password: str):
     user = get_user_by_email(db, email)
     if not user or not user.is_active or not verify_password(password, user.password_hash):
         return None
+    return user
+
+
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def create_password_reset_token(db, user: AuthUser) -> str:
+    now = datetime.now(timezone.utc)
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == user.id,
+        PasswordResetToken.used_at.is_(None),
+    ).update({PasswordResetToken.used_at: now})
+
+    token = secrets.token_urlsafe(32)
+    reset_record = PasswordResetToken(
+        user_id=user.id,
+        token_hash=_hash_reset_token(token),
+        expires_at=now + timedelta(minutes=30),
+    )
+    db.add(reset_record)
+    db.commit()
+    return token
+
+
+def reset_password_with_token(db, token: str, new_password: str):
+    reset_record = db.query(PasswordResetToken).filter(
+        PasswordResetToken.token_hash == _hash_reset_token(token),
+    ).first()
+    if not reset_record or reset_record.used_at is not None:
+        return None
+
+    if _as_utc(reset_record.expires_at) <= datetime.now(timezone.utc):
+        return None
+
+    user = db.query(AuthUser).filter(AuthUser.id == reset_record.user_id).first()
+    if not user or not user.is_active:
+        return None
+
+    user.password_hash = hash_password(new_password)
+    reset_record.used_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(user)
     return user
 
 

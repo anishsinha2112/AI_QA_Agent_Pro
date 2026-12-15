@@ -324,12 +324,24 @@ Create
 .streamlit/secrets.toml
 ```
 
-Add
+Add these Streamlit secrets:
 
 ```toml
 GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
-
 API_URL="https://ai-qa-agent-pro.onrender.com"
+```
+
+Configure these environment variables on the Render backend:
+
+```text
+GEMINI_API_KEY
+FRONTEND_URL=https://aiappagentpro-cmybkzrcj2rkrmkskhxho3.streamlit.app
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=YOUR_SMTP_USERNAME
+SMTP_PASSWORD=YOUR_SMTP_APP_PASSWORD
+SMTP_FROM_EMAIL=YOUR_FROM_EMAIL
+SMTP_USE_TLS=true
 ```
 
 ---

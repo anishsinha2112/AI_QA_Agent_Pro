@@ -1,4 +1,5 @@
 import os
+from urllib.parse import quote
 
 UPLOAD_DIR = "uploads"
 
@@ -18,17 +19,23 @@ from .auth import (
     authenticate_user,
     create_access_token,
     create_auth_tables,
+    create_password_reset_token,
     create_user,
     get_current_user,
     get_db,
     get_user_by_email,
+    reset_password_with_token,
 )
+from .email_service import send_password_reset_email
 
 from .models import (
     AuthResponse,
     ChatRequest,
+    ForgotPasswordRequest,
     LoginRequest,
+    MessageResponse,
     RequirementRequest,
+    ResetPasswordRequest,
     SignupRequest,
     UserResponse,
 )
@@ -48,6 +55,10 @@ app = FastAPI(
 )
 
 create_auth_tables()
+FRONTEND_URL = os.getenv(
+    "FRONTEND_URL",
+    "https://aiappagentpro-cmybkzrcj2rkrmkskhxho3.streamlit.app",
+).rstrip("/")
 
 
 # ==========================================================
@@ -103,6 +114,35 @@ def auth_me(current_user=Depends(get_current_user)):
         full_name=current_user.full_name,
         email=current_user.email,
     )
+
+
+@app.post("/auth/forgot-password", response_model=MessageResponse)
+def forgot_password(request: ForgotPasswordRequest, db=Depends(get_db)):
+    user = get_user_by_email(db, request.email)
+    if user:
+        try:
+            reset_token = create_password_reset_token(db, user)
+            reset_link = f"{FRONTEND_URL}/?reset_token={quote(reset_token, safe='')}"
+            send_password_reset_email(user.email, reset_link)
+        except Exception as exc:
+            print(f"Password reset email failed: {exc}")
+
+    return MessageResponse(
+        message="If an account exists for that email, a password reset link has been sent."
+    )
+
+
+@app.post("/auth/reset-password", response_model=MessageResponse)
+def reset_password(request: ResetPasswordRequest, db=Depends(get_db)):
+    try:
+        user = reset_password_with_token(db, request.token, request.new_password)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Password is too long")
+
+    if not user:
+        raise HTTPException(status_code=400, detail="Reset link is invalid or expired")
+
+    return MessageResponse(message="Password updated successfully")
 
 
 # ==========================================================
