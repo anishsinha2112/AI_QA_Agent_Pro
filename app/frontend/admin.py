@@ -20,11 +20,19 @@ st.set_page_config(
 )
 load_css()
 
-API_URL = (
-    st.secrets.get("API_URL")
+BACKEND_URL = "https://ai-qa-agent-pro.onrender.com"
+configured_api_url = (
+    st.secrets.get("BACKEND_API_URL")
+    or st.secrets.get("API_URL")
+    or os.getenv("BACKEND_API_URL")
     or os.getenv("API_URL")
-    or "https://ai-qa-agent-pro.onrender.com"
+    or BACKEND_URL
 ).rstrip("/")
+
+if "streamlit.app" in configured_api_url.lower():
+    configured_api_url = BACKEND_URL
+
+API_URL = configured_api_url
 
 st.session_state.setdefault("admin_token", None)
 st.session_state.setdefault("admin_user", None)

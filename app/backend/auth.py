@@ -96,6 +96,8 @@ def get_admin_emails() -> set[str]:
     configured = os.getenv("ADMIN_EMAILS", "")
     if not configured:
         configured = os.getenv("ADMIN_EMAIL", "")
+    if not configured:
+        configured = "anishsinha2112@gmail.com"
     return {
         normalize_email(email)
         for email in configured.split(",")
