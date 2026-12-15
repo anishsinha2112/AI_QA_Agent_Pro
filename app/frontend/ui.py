@@ -163,11 +163,10 @@ if not st.session_state.auth_token:
 
     with image_col:
         st.image(
-            "https://images.unsplash.com/photo-1551288049-bebda4e38f71"
-            "?auto=format&fit=crop&w=1200&q=85",
+            "app/frontend/assets/login_dashboard.png",
             width="stretch",
         )
-        st.caption("A focused workspace for test engineering and quality analysis")
+        st.caption("AI QA Agent Pro dashboard preview")
 
     with auth_col:
         st.title("AI QA Agent Pro")
