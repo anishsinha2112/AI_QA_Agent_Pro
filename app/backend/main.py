@@ -20,6 +20,7 @@ from .auth import (
     authenticate_user,
     create_access_token,
     create_auth_tables,
+    create_email_verification_token,
     create_password_reset_token,
     create_user,
     get_current_admin,
@@ -28,8 +29,9 @@ from .auth import (
     get_user_by_email,
     reset_password_with_token,
     sync_admin_emails_from_env,
+    verify_email_with_token,
 )
-from .email_service import send_password_reset_email
+from .email_service import send_password_reset_email, send_verification_email
 
 from .models import (
     AdminStatsResponse,
@@ -44,6 +46,7 @@ from .models import (
     ResetPasswordRequest,
     SignupRequest,
     UserResponse,
+    VerifyEmailRequest,
 )
 from .generators import (
     generate_test_cases,
@@ -88,6 +91,13 @@ def signup(request: SignupRequest, db=Depends(get_db)):
         db.rollback()
         raise HTTPException(status_code=409, detail="An account with this email already exists")
 
+    try:
+        verification_token = create_email_verification_token(db, user)
+        verification_link = f"{FRONTEND_URL}/?verify_token={quote(verification_token, safe='')}"
+        send_verification_email(user.email, verification_link)
+    except Exception as exc:
+        print(f"Verification email failed: {exc}")
+
     return AuthResponse(
         access_token=create_access_token(user),
         user=UserResponse(
@@ -95,6 +105,7 @@ def signup(request: SignupRequest, db=Depends(get_db)):
             full_name=user.full_name,
             email=user.email,
             role=user.role,
+            email_verified=False,
         ),
     )
 
@@ -104,6 +115,8 @@ def login(request: LoginRequest, db=Depends(get_db)):
     user = authenticate_user(db, request.email, request.password)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    if not user.email_verified:
+        raise HTTPException(status_code=403, detail="Please verify your email before logging in")
 
     return AuthResponse(
         access_token=create_access_token(user),
@@ -112,6 +125,7 @@ def login(request: LoginRequest, db=Depends(get_db)):
             full_name=user.full_name,
             email=user.email,
             role=user.role,
+            email_verified=True,
         ),
     )
 
@@ -123,6 +137,31 @@ def auth_me(current_user=Depends(get_current_user)):
         full_name=current_user.full_name,
         email=current_user.email,
         role=current_user.role,
+        email_verified=bool(current_user.email_verified),
+    )
+
+
+@app.post("/auth/verify-email", response_model=MessageResponse)
+def verify_email(request: VerifyEmailRequest, db=Depends(get_db)):
+    user = verify_email_with_token(db, request.token)
+    if not user:
+        raise HTTPException(status_code=400, detail="Verification link is invalid or expired")
+    return MessageResponse(message="Email verified successfully")
+
+
+@app.post("/auth/resend-verification", response_model=MessageResponse)
+def resend_verification(request: ForgotPasswordRequest, db=Depends(get_db)):
+    user = get_user_by_email(db, request.email)
+    if user and not user.email_verified:
+        try:
+            verification_token = create_email_verification_token(db, user)
+            verification_link = f"{FRONTEND_URL}/?verify_token={quote(verification_token, safe='')}"
+            send_verification_email(user.email, verification_link)
+        except Exception as exc:
+            print(f"Verification email failed: {exc}")
+
+    return MessageResponse(
+        message="If an unverified account exists for that email, a verification link has been sent."
     )
 
 

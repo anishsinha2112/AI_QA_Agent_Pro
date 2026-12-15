@@ -45,6 +45,19 @@ class AuthUser(Base):
     last_login_at = Column(DateTime(timezone=True), nullable=True)
     login_count = Column(Integer, default=0, nullable=False)
     failed_login_count = Column(Integer, default=0, nullable=False)
+    email_verified = Column(Integer, default=0, nullable=False)
+    email_verified_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class EmailVerificationToken(Base):
+    __tablename__ = "email_verification_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("auth_users.id"), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, index=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class PasswordResetToken(Base):
@@ -72,12 +85,20 @@ def create_auth_tables():
             "last_login_at": datetime_type,
             "login_count": "INTEGER NOT NULL DEFAULT 0",
             "failed_login_count": "INTEGER NOT NULL DEFAULT 0",
+            "email_verified": "INTEGER NOT NULL DEFAULT 0",
+            "email_verified_at": datetime_type,
         }
+        added_email_verified = "email_verified" not in existing_columns
         for column_name, column_type in additions.items():
             if column_name not in existing_columns:
                 connection.execute(text(
                     f"ALTER TABLE auth_users ADD COLUMN {column_name} {column_type}"
                 ))
+
+        if added_email_verified:
+            connection.execute(text(
+                "UPDATE auth_users SET email_verified = 1, email_verified_at = CURRENT_TIMESTAMP"
+            ))
 
 
 def get_db():
@@ -165,6 +186,7 @@ def create_user(db, full_name: str, email: str, password: str):
         email=normalized_email,
         password_hash=hash_password(password),
         role="admin" if is_admin_email(normalized_email) else "user",
+        email_verified=0,
     )
     db.add(user)
     db.commit()
@@ -185,6 +207,50 @@ def authenticate_user(db, email: str, password: str):
     user.failed_login_count = 0
     user.login_count = (user.login_count or 0) + 1
     user.last_login_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def _hash_verification_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_email_verification_token(db, user: AuthUser) -> str:
+    now = datetime.now(timezone.utc)
+    db.query(EmailVerificationToken).filter(
+        EmailVerificationToken.user_id == user.id,
+        EmailVerificationToken.used_at.is_(None),
+    ).update({EmailVerificationToken.used_at: now})
+
+    token = secrets.token_urlsafe(32)
+    verification_record = EmailVerificationToken(
+        user_id=user.id,
+        token_hash=_hash_verification_token(token),
+        expires_at=now + timedelta(hours=24),
+    )
+    db.add(verification_record)
+    db.commit()
+    return token
+
+
+def verify_email_with_token(db, token: str):
+    verification_record = db.query(EmailVerificationToken).filter(
+        EmailVerificationToken.token_hash == _hash_verification_token(token),
+    ).first()
+    if not verification_record or verification_record.used_at is not None:
+        return None
+
+    if _as_utc(verification_record.expires_at) <= datetime.now(timezone.utc):
+        return None
+
+    user = db.query(AuthUser).filter(AuthUser.id == verification_record.user_id).first()
+    if not user or not user.is_active:
+        return None
+
+    user.email_verified = 1
+    user.email_verified_at = datetime.now(timezone.utc)
+    verification_record.used_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(user)
     return user
@@ -271,6 +337,11 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account is unavailable",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email before accessing the application",
         )
     return user
 

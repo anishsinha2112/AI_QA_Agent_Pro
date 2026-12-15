@@ -65,7 +65,7 @@ st.session_state.setdefault("auth_token", None)
 st.session_state.setdefault("auth_user", None)
 
 
-def authenticate(endpoint, payload, login_attempt=False):
+def authenticate(endpoint, payload, login_attempt=False, signup_attempt=False):
     try:
         response = requests.post(
             f"{API_URL}{endpoint}",
@@ -74,6 +74,10 @@ def authenticate(endpoint, payload, login_attempt=False):
         )
         if response.status_code == 200:
             data = response.json()
+            if signup_attempt:
+                st.session_state.pending_verification_email = payload["email"]
+                st.rerun()
+
             st.session_state.auth_token = data["access_token"]
             st.session_state.auth_user = data["user"]
             st.rerun()
@@ -112,7 +116,36 @@ if st.session_state.auth_token:
 
 if not st.session_state.auth_token:
     st.session_state.setdefault("show_forgot_password", False)
+    st.session_state.setdefault("pending_verification_email", None)
+    verify_token = st.query_params.get("verify_token")
     reset_token = st.query_params.get("reset_token")
+
+    if verify_token:
+        st.title("Verify Your Email")
+        try:
+            response = requests.post(
+                f"{API_URL}/auth/verify-email",
+                json={"token": str(verify_token)},
+                timeout=30,
+            )
+            if response.status_code == 200:
+                st.success("Email verified successfully. You can now log in.")
+            else:
+                try:
+                    detail = response.json().get(
+                        "detail",
+                        "Verification link is invalid or expired",
+                    )
+                except ValueError:
+                    detail = "Verification link is invalid or expired"
+                st.error(detail)
+        except requests.RequestException as exc:
+            st.error(f"Unable to reach the authentication service: {exc}")
+
+        if st.button("Back to Login", key="verification_back_to_login"):
+            st.query_params.clear()
+            st.rerun()
+        st.stop()
 
     if reset_token:
         st.title("Reset Your Password")
@@ -173,6 +206,25 @@ if not st.session_state.auth_token:
     with auth_col:
         st.title("AI QA Agent Pro")
         st.caption("Sign in to access your AI testing workspace")
+
+        pending_email = st.session_state.pending_verification_email
+        if pending_email:
+            st.success(
+                f"Account created. A verification link was sent to {pending_email}."
+            )
+            if st.button("Resend Verification Email", key="resend_verification_email"):
+                try:
+                    response = requests.post(
+                        f"{API_URL}/auth/resend-verification",
+                        json={"email": pending_email},
+                        timeout=30,
+                    )
+                    if response.status_code == 200:
+                        st.success("Verification email sent if the account requires it.")
+                    else:
+                        st.error("Unable to resend the verification email.")
+                except requests.RequestException as exc:
+                    st.error(f"Unable to reach the authentication service: {exc}")
 
         if st.session_state.show_forgot_password:
             with st.form("forgot_password_form"):
@@ -244,6 +296,7 @@ if not st.session_state.auth_token:
                                 "email": email,
                                 "password": password,
                             },
+                            signup_attempt=True,
                         )
 
     st.stop()

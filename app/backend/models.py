@@ -31,6 +31,10 @@ class ResetPasswordRequest(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=32)
+
+
 class MessageResponse(BaseModel):
     message: str
 
@@ -40,6 +44,7 @@ class UserResponse(BaseModel):
     full_name: str
     email: str
     role: str = "user"
+    email_verified: bool = False
 
 
 class AdminUserResponse(BaseModel):
